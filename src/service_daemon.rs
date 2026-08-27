@@ -1161,7 +1161,18 @@ impl Zeroconf {
     ///    Section, all of its newly registered resource records
     ///
     /// Zeroconf will then respond to requests for information about this service.
-    fn register_service(&mut self, info: ServiceInfo) {
+    fn register_service(&mut self, mut info: ServiceInfo) {
+        // Seed addresses for addr-auto services from the interfaces that
+        // already existed at daemon startup: those interfaces never pass
+        // through add_new_interface(), which is the only other path that
+        // populates service addresses. Without this the service stays
+        // address-less and A queries go unanswered.
+        if info.is_addr_auto() {
+            for (_, if_sock) in self.intf_socks.iter() {
+                info.insert_ipaddr(if_sock.intf.ip());
+            }
+        }
+
         // Check the service name length.
         if let Err(e) = check_service_name_length(info.get_type(), self.service_name_len_max) {
             error!("check_service_name_length: {}", &e);
